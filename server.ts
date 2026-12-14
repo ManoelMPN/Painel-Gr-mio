@@ -27,6 +27,7 @@ import {
   saveStore,
 } from './server/store.ts';
 import {
+  pingSupabaseKeepAlive,
   pullSnapshotFromSupabase,
   pushSnapshotToSupabase,
   SUPABASE_SCHEMA_SQL,
@@ -138,6 +139,7 @@ function mergeDiscoveredSchoolsAndUres(
 // ---------- HEALTH & DASHBOARD DATA ----------
 
 app.get('/api/health', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const store = loadStore();
   const sb = resolveSupabaseConfig(store);
   res.json({
@@ -148,6 +150,20 @@ app.get('/api/health', (_req, res) => {
     acoesCount: store.acoes.length,
     supabaseConfigured: Boolean(sb.url && sb.key),
     supabaseKeyKind: sb.key ? sb.keyKind : null,
+  });
+});
+
+app.get('/api/keepalive', async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const store = loadStore();
+  const sb = resolveSupabaseConfig(store);
+  const supabasePing = sb.url && sb.key ? await pingSupabaseKeepAlive(sb.url, sb.key) : { ok: false };
+  res.json({
+    ok: true,
+    status: 'alive',
+    timestamp: new Date().toISOString(),
+    supabaseConfigured: Boolean(sb.url && sb.key),
+    supabaseAlive: supabasePing.ok,
   });
 });
 
@@ -1077,6 +1093,16 @@ async function startServer() {
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Grêmio Estudantil SEDUC-SP server running at http://localhost:${PORT}`);
   });
+
+  // Periodic keep-alive every 6h on persistent servers to prevent Supabase inactivity pause
+  const KEEP_ALIVE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+  setInterval(() => {
+    const current = loadStore();
+    const sb = resolveSupabaseConfig(current);
+    if (sb.url && sb.key) {
+      pingSupabaseKeepAlive(sb.url, sb.key).catch(() => {});
+    }
+  }, KEEP_ALIVE_INTERVAL_MS).unref();
 }
 
 if (!isVercel) {

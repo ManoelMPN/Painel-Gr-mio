@@ -204,8 +204,8 @@ function resolveSeedAssetPath(filename: string): string | null {
 }
 
 function seedInitialRecords(schools: School[]): { atas: AtaRecord[]; acoes: AcaoRecord[] } {
-  const atasPath = resolveSeedAssetPath('SGGE_-_Atas_do_Gr_mio_Estudantil__6__15e10544.csv');
-  const acoesPath = resolveSeedAssetPath('A__es_do_Gr_mio_Estudantil__5__cf0a3794.csv');
+  const atasPath = resolveSeedAssetPath('SGGE_-_Atas_do_Gr_mio_Estudantil__9__c313a66d.csv');
+  const acoesPath = resolveSeedAssetPath('A__es_do_Gr_mio_Estudantil__6__9891aaa7.csv');
 
   let atas: AtaRecord[] = [];
   let acoes: AcaoRecord[] = [];

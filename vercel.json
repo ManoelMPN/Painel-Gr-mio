@@ -8,6 +8,12 @@
       "includeFiles": "public/assets/aistudio/*.csv"
     }
   },
+  "crons": [
+    {
+      "path": "/api/keepalive",
+      "schedule": "0 12 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",

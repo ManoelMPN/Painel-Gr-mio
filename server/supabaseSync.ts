@@ -266,6 +266,25 @@ export async function testSupabaseConnection(url: string, key: string): Promise<
   return { ok: true, detail: 'Conexão validada (service_role) e tabelas encontradas no Supabase.' };
 }
 
+export async function pingSupabaseKeepAlive(
+  url: string,
+  key: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!url || !url.trim() || !key || key.trim().length < 20) {
+    return { ok: false, error: 'not_configured' };
+  }
+  try {
+    const client = createSbClient(url, key);
+    const { error } = await client.from('escolas').select('id', { count: 'exact', head: true });
+    if (error && !isMissingRelationOrRlsError(error)) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'unknown_error' };
+  }
+}
+
 async function batchInsert(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   client: SupabaseClient<any, any, any>,
