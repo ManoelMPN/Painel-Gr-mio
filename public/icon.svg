@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="55%" stop-color="#1e3a8a" />
+      <stop offset="100%" stop-color="#2563eb" />
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="128" y1="96" x2="384" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#dbeafe" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <rect x="24" y="24" width="464" height="464" rx="92" stroke="#60a5fa" stroke-opacity="0.3" stroke-width="4" />
+  <!-- Shield / institutional emblem -->
+  <path
+    d="M256 88L392 142V252C392 340.5 333.2 414.4 256 436C178.8 414.4 120 340.5 120 252V142L256 88Z"
+    fill="#0f172a"
+    fill-opacity="0.35"
+    stroke="url(#accentGrad)"
+    stroke-width="18"
+    stroke-linejoin="round"
+  />
+  <!-- Stylized open book / student leadership crest -->
+  <path
+    d="M174 218C198 205 232 208 256 226C280 208 314 205 338 218V324C314 312 280 315 256 332C232 315 198 312 174 324V218Z"
+    fill="url(#accentGrad)"
+  />
+  <path d="M256 226V332" stroke="#1d4ed8" stroke-width="10" stroke-linecap="round" />
+  <!-- Guiding star above crest -->
+  <path
+    d="M256 130L267.8 159.2L299.2 161.6L275.1 182.1L282.7 212.8L256 196.2L229.3 212.8L236.9 182.1L212.8 161.6L244.2 159.2L256 130Z"
+    fill="#fbbf24"
+  />
+</svg>

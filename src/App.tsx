@@ -26,7 +26,9 @@ import type {
 import { AuthModal } from './components/AuthModal.tsx';
 import { CampaignAndGoalsView } from './components/CampaignAndGoalsView.tsx';
 import { MasterAdminView } from './components/MasterAdminView.tsx';
+import { OfflineIndicator } from './components/OfflineIndicator.tsx';
 import { OverviewDashboard } from './components/OverviewDashboard.tsx';
+import { PWAInstallButton } from './components/PWAInstallButton.tsx';
 import { UnifiedExplorerView, type ExplorerViewMode } from './components/UnifiedExplorerView.tsx';
 
 export default function App() {
@@ -269,6 +271,9 @@ export default function App() {
                 </select>
               )}
 
+              {/* PWA App Install Button (Android native prompt / iOS guided install) */}
+              <PWAInstallButton />
+
               {/* Theme Switcher */}
               <button
                 type="button"
@@ -510,6 +515,8 @@ export default function App() {
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={handleAuthenticated}
       />
+
+      <OfflineIndicator />
     </div>
   );
 }
