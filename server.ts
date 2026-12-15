@@ -1075,7 +1075,7 @@ const isProduction = process.env.NODE_ENV === 'production' && fs.existsSync(path
 
 async function startServer() {
   loadStore();
-  await ensureStoreHydrated();
+  ensureStoreHydrated().catch(() => {});
 
   const httpServer = http.createServer(app);
 

@@ -252,11 +252,14 @@ export function resolveSupabaseConfig(state?: StoreState): {
 
 let cachedState: StoreState | null = null;
 let lastHydratedAttemptMs = 0;
+let lastHydrationFailed = false;
 let hydrationInFlight: Promise<StoreState> | null = null;
 const HYDRATION_TTL_MS = 60_000;
+const HYDRATION_ERROR_BACKOFF_MS = 5 * 60_000;
 
 export function markSupabaseHydratedNow(): void {
   lastHydratedAttemptMs = Date.now();
+  lastHydrationFailed = false;
 }
 
 export function loadStore(): StoreState {
@@ -384,7 +387,8 @@ export async function ensureStoreHydrated(forceRefresh = false): Promise<StoreSt
   }
 
   const nowMs = Date.now();
-  if (!forceRefresh && lastHydratedAttemptMs > 0 && nowMs - lastHydratedAttemptMs < HYDRATION_TTL_MS) {
+  const ttlMs = lastHydrationFailed ? HYDRATION_ERROR_BACKOFF_MS : HYDRATION_TTL_MS;
+  if (!forceRefresh && lastHydratedAttemptMs > 0 && nowMs - lastHydratedAttemptMs < ttlMs) {
     return state;
   }
 
@@ -466,13 +470,13 @@ export async function ensureStoreHydrated(forceRefresh = false): Promise<StoreSt
       }
 
       lastHydratedAttemptMs = Date.now();
+      lastHydrationFailed = false;
     } catch (err) {
-      // Never block dashboard availability if Supabase tables are still empty or initializing
+      // Never block dashboard availability if Supabase is unreachable, paused, or still initializing
       lastHydratedAttemptMs = Date.now();
-      console.warn(
-        'Hidratação automática do Supabase não aplicada neste ciclo:',
-        err instanceof Error ? err.message : err
-      );
+      lastHydrationFailed = true;
+      const reason = err instanceof Error ? err.message : String(err);
+      console.info(`Hidratação automática do Supabase ignorada neste ciclo (base local ativa): ${reason}`);
     } finally {
       hydrationInFlight = null;
     }

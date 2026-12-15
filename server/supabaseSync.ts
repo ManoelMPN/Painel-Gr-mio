@@ -186,10 +186,83 @@ export function validateSupabaseUrl(rawUrl: string): URL {
   return parsed;
 }
 
+const SUPABASE_FETCH_TIMEOUT_MS = 4500;
+
+function isSupabaseNetworkErrorMessage(rawMessage?: string): boolean {
+  const msg = (rawMessage || '').toLowerCase();
+  if (!msg) return false;
+  return (
+    msg.includes('fetch failed') ||
+    msg.includes('enotfound') ||
+    msg.includes('econnrefused') ||
+    msg.includes('econnreset') ||
+    msg.includes('etimedout') ||
+    msg.includes('eai_again') ||
+    msg.includes('und_err') ||
+    msg.includes('timeouterror') ||
+    msg.includes('aborterror') ||
+    msg.includes('timeout') ||
+    msg.includes('networkerror') ||
+    msg.includes('socket')
+  );
+}
+
+function formatSupabaseError(context: string, rawMessage?: string): string {
+  if (isSupabaseNetworkErrorMessage(rawMessage)) {
+    return `Não foi possível conectar ao Supabase no momento (${context}; verifique se o projeto está ativo ou a conexão de rede).`;
+  }
+  return `${context}: ${rawMessage || 'erro desconhecido'}`;
+}
+
+function createCombinedSignal(externalSignal?: AbortSignal | null): {
+  signal: AbortSignal;
+  cleanup: () => void;
+} {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(new Error('Supabase request timeout'));
+  }, SUPABASE_FETCH_TIMEOUT_MS);
+
+  const onExternalAbort = () => {
+    controller.abort(externalSignal?.reason);
+  };
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      onExternalAbort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
+    },
+  };
+}
+
+async function supabaseFetchWithTimeout(
+  input: RequestInfo | URL,
+  init?: RequestInit
+): Promise<Response> {
+  const { signal, cleanup } = createCombinedSignal(init?.signal);
+  try {
+    return await fetch(input, { ...init, signal });
+  } finally {
+    cleanup();
+  }
+}
+
 function createSbClient(url: string, key: string) {
   const validated = validateSupabaseUrl(url);
   return createClient(validated.toString(), key.trim(), {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: supabaseFetchWithTimeout },
   });
 }
 
@@ -216,7 +289,7 @@ async function fetchAllRows(client: SupabaseClient<any, any, any>, table: string
     const to = from + pageSize - 1;
     const { data, error } = await client.from(table).select('*').range(from, to);
     if (error) {
-      throw new Error(`Erro ao ler ${table}: ${error.message}`);
+      throw new Error(formatSupabaseError(`Erro ao ler ${table}`, error.message));
     }
     const batch = (data ?? []) as Record<string, unknown>[];
     allRows.push(...batch);
@@ -244,7 +317,7 @@ export async function testSupabaseConnection(url: string, key: string): Promise<
           'Conectado ao Supabase, mas as tabelas ainda não existem. Copie o SQL Schema acima e execute no SQL Editor do Supabase.',
       };
     }
-    throw new Error(`Erro ao consultar Supabase: ${atasErr.message}`);
+    throw new Error(formatSupabaseError('Erro ao consultar Supabase', atasErr.message));
   }
 
   if (keyKind === 'anon') {
@@ -277,11 +350,18 @@ export async function pingSupabaseKeepAlive(
     const client = createSbClient(url, key);
     const { error } = await client.from('escolas').select('id', { count: 'exact', head: true });
     if (error && !isMissingRelationOrRlsError(error)) {
-      return { ok: false, error: error.message };
+      return {
+        ok: false,
+        error: isSupabaseNetworkErrorMessage(error.message) ? 'supabase_unreachable' : error.message,
+      };
     }
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'unknown_error' };
+    const msg = err instanceof Error ? err.message : 'unknown_error';
+    return {
+      ok: false,
+      error: isSupabaseNetworkErrorMessage(msg) ? 'supabase_unreachable' : msg,
+    };
   }
 }
 
@@ -296,7 +376,7 @@ async function batchInsert(
     const slice = rows.slice(i, i + chunkSize);
     const { error } = await client.from(table).insert(slice);
     if (error) {
-      throw new Error(`Falha ao gravar lote em ${table}: ${error.message}`);
+      throw new Error(formatSupabaseError(`Falha ao gravar lote em ${table}`, error.message));
     }
   }
 }
@@ -313,7 +393,7 @@ async function batchUpsert(
     const slice = rows.slice(i, i + chunkSize);
     const { error } = await client.from(table).upsert(slice, { onConflict });
     if (error) {
-      throw new Error(`Erro ao atualizar tabela ${table}: ${error.message}`);
+      throw new Error(formatSupabaseError(`Erro ao atualizar tabela ${table}`, error.message));
     }
   }
 }
@@ -377,7 +457,7 @@ export async function pushSnapshotToSupabase(
   // Full replacement of atas_gremio
   const { error: delAtasErr } = await client.from('atas_gremio').delete().neq('id', '');
   if (delAtasErr) {
-    throw new Error(`Erro ao limpar atas_gremio: ${delAtasErr.message}`);
+    throw new Error(formatSupabaseError('Erro ao limpar atas_gremio', delAtasErr.message));
   }
   if (data.atas.length > 0) {
     await batchInsert(
@@ -401,7 +481,7 @@ export async function pushSnapshotToSupabase(
   // Full replacement of acoes_gremio
   const { error: delAcoesErr } = await client.from('acoes_gremio').delete().neq('id', '');
   if (delAcoesErr) {
-    throw new Error(`Erro ao limpar acoes_gremio: ${delAcoesErr.message}`);
+    throw new Error(formatSupabaseError('Erro ao limpar acoes_gremio', delAcoesErr.message));
   }
   if (data.acoes.length > 0) {
     await batchInsert(
@@ -445,7 +525,7 @@ export async function pushSnapshotToSupabase(
     { onConflict: 'id' }
   );
   if (metasErr) {
-    throw new Error(`Erro ao atualizar metas_config: ${metasErr.message}`);
+    throw new Error(formatSupabaseError('Erro ao atualizar metas_config', metasErr.message));
   }
 
   // Upsert recent email logs
